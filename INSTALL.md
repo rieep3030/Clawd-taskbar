@@ -6,7 +6,7 @@
    - Python 3.10 以降
    - Inno Setup 6 または 7（https://jrsoftware.org/isinfo.php ）
 2. このフォルダで `build.bat` を実行します。
-3. `output\ClawdTaskbar-Setup-0.2.0.exe` ができます。
+3. `output\ClawdTaskbar-Setup-1.0.0.exe` ができます。
 
 `build.bat` は `ISCC.exe` を次の場所から探します。ほかの場所に入れた場合は `build.bat` のパスを書き換えるか、`"ISCC.exe のパス" installer.iss` をこのフォルダで直接実行してください。
 
@@ -52,7 +52,7 @@ Inno Setup 7.1.1 でのコンパイル時に `Non-commercial use only` と表示
 
 ## うまく動かないとき
 
-- hooks 登録の結果は `%USERPROFILE%\.claude_pet\install.log` に記録されます。UTF-8 で書いているため、cmd の `type` では日本語が文字化けします。メモ帳で開いてください。
+- hooks 登録の結果は `%USERPROFILE%\.claude_pet\install.log` に英語で記録されます（ユーザー名などパスに日本語が含まれる場合、cmd の `type` ではその部分が文字化けします。その場合はメモ帳で開いてください）。
 - settings.json が JSON として読めない場合、hooks 登録は何も変更せずに中止します。
 
 ## 確認状況（Windows 11 実機）

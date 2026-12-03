@@ -47,6 +47,10 @@ start "" pythonw pet.py
 
 ## Claude Code との連動
 
+**インストーラー版**：インストール時に「Claude Code の hooks に登録する」を選ぶと、自動で登録されます（アンインストール時に自動で取り除かれます）。インストール後は Claude Code を起動し直してください。詳しくは [INSTALL.md](INSTALL.md) を参照してください。
+
+**Python 版（手動で登録する場合）**：
+
 1. このフォルダを任意の場所に置きます（例：`C:/tools/claude_pet`）。
 2. `hooks_settings_example.json` の `hooks` の部分を Claude Code の設定ファイルに追記します。パスは実際の配置場所に合わせて書き換えてください。
 3. `pet.py` を起動した状態で Claude Code を使います。
