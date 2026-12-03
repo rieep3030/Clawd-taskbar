@@ -10,7 +10,7 @@ The installer and the app's menus are in Japanese.
    - Python 3.10 or later
    - Inno Setup 6 or 7 (https://jrsoftware.org/isinfo.php )
 2. Run `build.bat` in this folder.
-3. `output\ClawdTaskbar-Setup-1.1.0.exe` is created.
+3. `output\ClawdTaskbar-Setup-1.1.1.exe` is created.
 
 `build.bat` looks for `ISCC.exe` in the following locations. If you installed it elsewhere, either change the path in `build.bat`, or run `"path to ISCC.exe" installer.iss` directly in this folder.
 
@@ -37,7 +37,7 @@ Uninstall "Clawd Taskbar" from Settings > Apps > Installed apps.
 1. Quits the running mascot.
 2. Removes only the hooks that contain `clawd_hook` from settings.json. Other settings and hooks are not changed. A backup is also made before removing them.
 3. Deletes the program, the Start menu entry and the auto-start shortcut.
-4. Deletes `%USERPROFILE%\.claude_pet` (state file and log).
+4. Deletes only the files Clawd created in `%USERPROFILE%\.claude_pet` (`state.json`, `state.tmp`, `install.log`). The folder is deleted only if it is then empty; if it contains other files, it is kept (1.1.1 and later).
 
 `settings.json.clawd-backup-*` files are kept, so you can restore your original settings.
 
