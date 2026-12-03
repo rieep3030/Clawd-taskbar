@@ -2,7 +2,7 @@
 ; build.bat から iscc で呼ばれる。先に PyInstaller で dist\ClawdTaskbar と dist\clawd_hook を作っておくこと。
 
 #define AppName "Clawd Taskbar"
-#define AppVersion "1.1.0"
+#define AppVersion "1.1.1"
 #define AppExe "ClawdTaskbar.exe"
 #define HookExe "clawd_hook.exe"
 
@@ -27,6 +27,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; 上書きインストール時に起動中のマスコットを閉じる
 CloseApplications=yes
+; 前の版（1.1.0 以前）の「.claude_pet をフォルダごと削除」を引き継がないよう、
+; 既存のアンインストール記録に追記せず上書きする
+UninstallLogMode=overwrite
 
 [Languages]
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
@@ -53,5 +56,9 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden
 Filename: "{app}\hook\{#HookExe}"; Parameters: "unregister"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterHooks"
 
 [UninstallDelete]
-; 状態ファイル・ログのフォルダ
-Type: filesandordirs; Name: "{%USERPROFILE}\.claude_pet"
+; Clawd が作るファイルだけを名前で指定して消す（フォルダごとは消さない）
+Type: files; Name: "{%USERPROFILE}\.claude_pet\state.json"
+Type: files; Name: "{%USERPROFILE}\.claude_pet\state.tmp"
+Type: files; Name: "{%USERPROFILE}\.claude_pet\install.log"
+; フォルダは空のときだけ消す（ほかのファイルがあれば残す）
+Type: dirifempty; Name: "{%USERPROFILE}\.claude_pet"

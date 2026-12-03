@@ -8,7 +8,7 @@
    - Python 3.10 以降
    - Inno Setup 6 または 7（https://jrsoftware.org/isinfo.php ）
 2. このフォルダで `build.bat` を実行します。
-3. `output\ClawdTaskbar-Setup-1.1.0.exe` ができます。
+3. `output\ClawdTaskbar-Setup-1.1.1.exe` ができます。
 
 `build.bat` は `ISCC.exe` を次の場所から探します。ほかの場所に入れた場合は `build.bat` のパスを書き換えるか、`"ISCC.exe のパス" installer.iss` をこのフォルダで直接実行してください。
 
@@ -35,7 +35,7 @@ Inno Setup 7.1.1 でのコンパイル時に `Non-commercial use only` と表示
 1. 起動中のマスコットを終了します。
 2. settings.json から、`clawd_hook` を含む hooks だけを取り除きます。ほかの設定や hooks は変更しません。取り除く前にもバックアップを作ります。
 3. 本体、スタートメニュー、自動実行のショートカットを削除します。
-4. `%USERPROFILE%\.claude_pet`（状態ファイルとログ）を削除します。
+4. `%USERPROFILE%\.claude_pet` の中の、Clawd が作ったファイル（`state.json`・`state.tmp`・`install.log`）だけを削除します。フォルダは空になった場合だけ削除し、ほかのファイルがあれば残します（1.1.1 以降）。
 
 `settings.json.clawd-backup-*` は、元の設定を戻せるように削除せずに残します。
 
