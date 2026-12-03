@@ -107,7 +107,7 @@ class Pet(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
 
-        self.scale = 4
+        self.scale = 3  # 初期値は「小」
         self.paused = False
         self.frame = 0
 
@@ -214,7 +214,8 @@ class Pet(QWidget):
     # ---------- 画面・サイズ ----------
     def _apply_size(self):
         s = self.scale
-        self.setFixedSize(sprites.W * s, (sprites.H + BUBBLE_ROWS) * s)
+        # 幅は作業中の絵（ノートPC込み）に合わせる。体は進行方向の反対側に寄せて描く
+        self.setFixedSize(sprites.WORK_W * s, (sprites.H + BUBBLE_ROWS) * s)
 
     def _area(self) -> QRect:
         """ペットがいる画面の作業領域（タスクバーを除いた領域）。"""
@@ -341,8 +342,8 @@ class Pet(QWidget):
         elif c == "done":
             eyes, arms_up = "happy", (f // 6) % 2 == 0
         elif c == "working":
-            eyes = "side"
-            legs = "walk1" if (f // 4) % 2 else "stand"  # 足をパタパタ
+            # ノートPCを両手でたたく（四角い手が交互に上下）
+            return sprites.build_working((f // 4) % 4), "working"
         elif c == "waiting":
             eyes = "open"
             arms_up = (f // 10) % 2 == 0  # 手を振って呼ぶ
@@ -400,13 +401,15 @@ class Pet(QWidget):
             text = "!"
         if not text:
             return
-        rect = QRect(s, s, self.width() - 2 * s, (BUBBLE_ROWS - 3) * s)
+        # 吹き出しは体（16ドット幅）の真上に出す。左向きは描画が左右反転するため体は右寄り
+        body_x = 0 if self.dir >= 0 else (sprites.WORK_W - sprites.W) * s
+        rect = QRect(body_x + s, s, sprites.W * s - 2 * s, (BUBBLE_ROWS - 3) * s)
         p.setRenderHint(QPainter.Antialiasing, True)
         p.setPen(QPen(QColor("#2B1B14"), max(1, s // 2)))
         p.setBrush(QColor("#FFFFFF"))
         p.drawRoundedRect(rect, 2 * s, 2 * s)
         # しっぽ
-        cx = self.width() // 2
+        cx = body_x + sprites.W * s // 2
         p.fillRect(cx - s // 2, rect.bottom(), s, s, QColor("#2B1B14"))
         font = QFont("Segoe UI", max(6, int(s * 2.4)))
         font.setBold(True)

@@ -83,7 +83,7 @@ def load_settings():
         return {}, True
     data = json.loads(text)
     if not isinstance(data, dict):
-        raise ValueError("settings.json の最上位がオブジェクトではありません")
+        raise ValueError("top level of settings.json is not a JSON object")
     return data, True
 
 
@@ -137,21 +137,21 @@ def register():
     try:
         data, existed = load_settings()
     except (OSError, ValueError) as e:
-        log(f"register: settings.json を読めないため中止しました（変更なし）: {e}")
+        log(f"register: aborted, could not read settings.json (no changes made): {e}")
         return 2
     if existed:
         backup()
     strip_ours(data)  # 再インストール時に重複させない
     hooks = data.setdefault("hooks", {})
     if not isinstance(hooks, dict):
-        log("register: settings.json の hooks がオブジェクトではないため中止しました（変更なし）")
+        log("register: aborted, \"hooks\" in settings.json is not a JSON object (no changes made)")
         return 2
     for event, state in EVENTS.items():
         hooks.setdefault(event, []).append(
             {"hooks": [{"type": "command", "command": hook_command(state)}]}
         )
     save_settings(data)
-    log(f"register: {SETTINGS_FILE} に {len(EVENTS)} 件追記しました")
+    log(f"register: added {len(EVENTS)} hooks to {SETTINGS_FILE}")
     return 0
 
 
@@ -159,19 +159,19 @@ def unregister():
     try:
         data, existed = load_settings()
     except (OSError, ValueError) as e:
-        log(f"unregister: settings.json を読めないため中止しました（変更なし）: {e}")
+        log(f"unregister: aborted, could not read settings.json (no changes made): {e}")
         return 2
     if not existed:
-        log("unregister: settings.json がないため何もしませんでした")
+        log("unregister: settings.json not found, nothing to do")
         return 0
     probe = json.loads(json.dumps(data))
     if strip_ours(probe) == 0:
-        log("unregister: 取り除く hook はありませんでした")
+        log("unregister: no clawd hooks found, nothing to do")
         return 0
     backup()
     n = strip_ours(data)
     save_settings(data)
-    log(f"unregister: {SETTINGS_FILE} から {n} 件取り除きました")
+    log(f"unregister: removed {n} hooks from {SETTINGS_FILE}")
     return 0
 
 
