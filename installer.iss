@@ -2,7 +2,7 @@
 ; build.bat から iscc で呼ばれる。先に PyInstaller で dist\ClawdTaskbar と dist\clawd_hook を作っておくこと。
 
 #define AppName "Clawd Taskbar"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppExe "ClawdTaskbar.exe"
 #define HookExe "clawd_hook.exe"
 
