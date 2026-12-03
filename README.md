@@ -1,0 +1,62 @@
+# claude_pet — タスクバーの上を歩くマスコット
+
+Windows 11 / Python + PySide6。キャラクターは自作のドット絵です（公式の画像は使っていません）。
+
+## ファイル
+
+| ファイル | 役割 |
+|---|---|
+| `pet.py` | 本体。透過・枠なし・常に最前面のウィンドウで、タスクバーの上に表示する |
+| `sprites.py` | ドット絵の定義（16×12ドット、部品の組み合わせ） |
+| `hook.py` | Claude Code の hooks から呼ぶスクリプト。状態ファイルを更新する |
+| `hooks_settings_example.json` | hooks の設定例 |
+
+## 起動
+
+```
+pip install PySide6
+python pet.py
+```
+
+コンソールを出さずに起動したい場合は `pythonw pet.py` を使ってください。
+
+## 動き
+
+| 状態 | 見た目 |
+|---|---|
+| 待機 | 上下に揺れる・ときどきまばたき |
+| 歩行 | タスクバーの上を左右に歩く。画面の端で折り返す |
+| 睡眠 | 90秒間操作がないと座って「zzz」 |
+| クリック | 「!」を出して跳ねる |
+| ドラッグ | 腕を上げてぶら下がる。離すとタスクバーまで落下する |
+| Claude Code 処理中 | 「...」を出して足踏みする |
+| Claude Code 入力待ち | 「?」を出して手を振る |
+| Claude Code 完了 | 「OK!」を出して跳ねる（約4秒） |
+
+右クリックメニューでは、一時停止・大きさ（小／中／大／特大）・常に最前面・Claude状態のリセット・終了を選べます。
+
+タスクバーの位置は、Qt の `QScreen.availableGeometry()`（タスクバーを除いた作業領域）の下端を地面として扱っています。
+
+## Claude Code との連動
+
+1. このフォルダを任意の場所に置きます（例：`C:/tools/claude_pet`）。
+2. `hooks_settings_example.json` の `hooks` の部分を Claude Code の設定ファイルに追記します。パスは実際の配置場所に合わせて書き換えてください。
+3. `pet.py` を起動した状態で Claude Code を使います。
+
+状態ファイルは `%USERPROFILE%\.claude_pet\state.json` です。場所は環境変数 `CLAUDE_PET_STATE` で変更できます。
+
+### 根拠（Claude Code 公式ドキュメント https://code.claude.com/docs/en/hooks より引用）
+
+- 使用しているイベント：
+  - `UserPromptSubmit`："When a prompt is submitted, before Claude processes it."
+  - `PreToolUse`："Before a tool call executes."
+  - `Notification`："When Claude Code sends a notification"
+  - `Stop`："When Claude finishes responding"
+  - `SessionEnd`："When a session terminates"
+- `hook.py` が標準出力に何も出さない理由："`UserPromptSubmit` ... Claude Code adds plain-text stdout as context that Claude can see and act on."
+- `matcher` を省略している理由："`"*"`, `""`, or omitted | Match all"
+
+### 未確認の点
+
+- Windows で hooks の `command` を実行するシェルの種類と、パスの書き方（`/` と `\` のどちらが通るか）。うまく動かない場合は、まずコマンドプロンプトで `python C:/tools/claude_pet/hook.py working` を実行し、状態ファイルが更新されるか確認してください。
+- 実機の Windows 11 での表示（検証はクラウド上の Linux で画面なし（offscreen）描画を使って行いました）。

@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "python C:/tools/claude_pet/hook.py working" } ] }
+    ],
+    "PreToolUse": [
+      { "hooks": [ { "type": "command", "command": "python C:/tools/claude_pet/hook.py working" } ] }
+    ],
+    "Notification": [
+      { "hooks": [ { "type": "command", "command": "python C:/tools/claude_pet/hook.py waiting" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "python C:/tools/claude_pet/hook.py done" } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "command": "python C:/tools/claude_pet/hook.py idle" } ] }
+    ]
+  }
+}
