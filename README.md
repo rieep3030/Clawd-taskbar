@@ -1,6 +1,10 @@
-# claude_pet — タスクバーの上を歩くマスコット
+# Clawd Taskbar — タスクバーの上を歩くマスコット
+
+[English](README.en.md)
 
 Windows 11 / Python + PySide6。キャラクターは自作のドット絵です（公式の画像は使っていません）。
+
+> **注記**：本プロジェクトは、Anthropic の Claude Code のマスコット「Clawd」を題材にした非公式の二次創作です。Anthropic による公式のものではありません。商業利用は一切していません。
 
 ## ファイル
 
@@ -8,8 +12,13 @@ Windows 11 / Python + PySide6。キャラクターは自作のドット絵です
 |---|---|
 | `pet.py` | 本体。透過・枠なし・常に最前面のウィンドウで、タスクバーの上に表示する |
 | `sprites.py` | ドット絵の定義（16×12ドット、部品の組み合わせ） |
-| `hook.py` | Claude Code の hooks から呼ぶスクリプト。状態ファイルを更新する |
-| `hooks_settings_example.json` | hooks の設定例 |
+| `taskbar_win.py` | タスクバーの実際の位置を調べる（Windows のみ。「タスクバーを自動的に隠す」設定への対応） |
+| `hook.py` | Python 版用。Claude Code の hooks から呼ぶスクリプト。状態ファイルを更新する |
+| `clawd_hook.py` | インストーラー版用。状態ファイルの更新と、Claude Code の `settings.json` への hooks の登録・削除を行う |
+| `hooks_settings_example.json` | hooks の設定例（Python 版で手動登録する場合） |
+| `diag_taskbar.py` | 調査用。タスクバーと全画面判定の状態を表示する |
+| `build.bat` / `installer.iss` | インストーラー版（exe）のビルド |
+| `icon.ico` | アイコン |
 
 ## 起動
 
@@ -41,9 +50,9 @@ start "" pythonw pet.py
 | Claude Code 入力待ち | 「?」を出して手を振る |
 | Claude Code 完了 | 「OK!」を出して跳ねる（約4秒） |
 
-右クリックメニューでは、一時停止・大きさ（小／中／大／特大）・常に最前面・Claude状態のリセット・終了を選べます。
+右クリックメニューでは、一時停止・大きさ（小／中／大／特大）・常に最前面・隠す・Claude状態のリセット・終了を選べます。
 
-タスクバーの位置は、Qt の `QScreen.availableGeometry()`（タスクバーを除いた作業領域）の下端を地面として扱っています。
+地面は、Qt の `QScreen.availableGeometry()`（タスクバーを除いた作業領域）の下端です。「タスクバーを自動的に隠す」設定では作業領域にタスクバーが含まれないため、実際に見えているタスクバーの上端も調べ、高い方を地面にします（タスクバーが出るとその上に乗り、引っ込むと落ちます）。
 
 ## Claude Code との連動
 
@@ -71,4 +80,13 @@ start "" pythonw pet.py
 ### 未確認の点
 
 - Windows で hooks の `command` を実行するシェルの種類と、パスの書き方（`/` と `\` のどちらが通るか）。うまく動かない場合は、まずコマンドプロンプトで `python C:/tools/claude_pet/hook.py working` を実行し、状態ファイルが更新されるか確認してください。
-- 実機の Windows 11 での表示（検証はクラウド上の Linux で画面なし（offscreen）描画を使って行いました）。
+
+## ライセンス
+
+[PolyForm Noncommercial License 1.0.0](LICENSE.md)。非商用の目的に限り、利用・改変・再配布ができます。条件の詳細は本文を参照してください。
+
+Required Notice: Copyright 2026 rieep3030 (https://github.com/rieep3030/Clawd-taskbar)
+
+## 制作について
+
+このプログラムは、Claude Code を使ったバイブコーディングで作成しました。
