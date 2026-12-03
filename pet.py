@@ -12,9 +12,10 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QFont, QGuiApplication, QPainter, QPen
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
+from PySide6.QtCore import QDir, QLockFile, QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import (QAction, QColor, QFont, QGuiApplication, QIcon, QPainter,
+                           QPen, QPixmap)
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 import sprites
 
@@ -25,6 +26,74 @@ WALK_SPEED = 1.5        # px/tick
 STALE_SEC = 600         # この秒数更新がなければ「作業中」を解除する
 SLEEP_AFTER_SEC = 90    # 放置でこの秒数経つと寝る
 BUBBLE_ROWS = 9         # 吹き出し用の上部余白（ドット数）
+FULLSCREEN_CHECK_MS = 1000  # 全画面アプリの検出間隔
+
+
+def sprite_pixmap(size: int) -> QPixmap:
+    """待機姿のドット絵を size×size の正方形に描いたもの（トレイ・アイコン用）。"""
+    rows = sprites.build()
+    pm = QPixmap(size, size)
+    pm.fill(Qt.transparent)
+    dot = size // max(sprites.W, sprites.H)
+    ox = (size - sprites.W * dot) // 2
+    oy = (size - sprites.H * dot) // 2
+    p = QPainter(pm)
+    for ry, row in enumerate(rows):
+        for rx, ch in enumerate(row):
+            if ch != ".":
+                p.fillRect(ox + rx * dot, oy + ry * dot, dot, dot, QColor(sprites.PALETTE[ch]))
+    p.end()
+    return pm
+
+
+def app_icon() -> QIcon:
+    icon = QIcon()
+    for sz in (16, 24, 32, 48, 64, 128, 256):
+        icon.addPixmap(sprite_pixmap(sz))
+    return icon
+
+
+def foreground_fullscreen_on(own_hwnd: int) -> bool:
+    """自分と同じモニターで、全画面のウィンドウが前面にあるか（Windows のみ）。"""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.MonitorFromWindow.restype = wintypes.HMONITOR
+    user32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
+    user32.GetWindowRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
+    user32.GetClassNameW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                    ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+    user32.GetMonitorInfoW.argtypes = (wintypes.HMONITOR, ctypes.POINTER(MONITORINFO))
+
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd or hwnd == own_hwnd:
+        return False
+    cls = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, cls, 256)
+    # デスクトップ・タスクバー自体は全画面扱いしない
+    if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+        return False
+    MONITOR_DEFAULTTONEAREST = 2
+    hmon = user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+    if hmon != user32.MonitorFromWindow(own_hwnd, MONITOR_DEFAULTTONEAREST):
+        return False
+    rect = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    mi = MONITORINFO()
+    mi.cbSize = ctypes.sizeof(MONITORINFO)
+    if not user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+        return False
+    m = mi.rcMonitor
+    return (rect.left <= m.left and rect.top <= m.top
+            and rect.right >= m.right and rect.bottom >= m.bottom)
 
 
 class Pet(QWidget):
@@ -77,7 +146,70 @@ class Pet(QWidget):
         self.state_timer.timeout.connect(self.poll_claude_state)
         self.state_timer.start(300)
 
+        # 非表示: user_hidden=トレイ・メニューから隠した / fs_hidden=全画面で自動的に隠れた
+        self.user_hidden = False
+        self.fs_hidden = False
+        self.setWindowIcon(app_icon())
+        self.tray = None
+        self._setup_tray()
+
+        self.fs_timer = QTimer(self)
+        self.fs_timer.timeout.connect(self._check_fullscreen)
+        self.fs_timer.start(FULLSCREEN_CHECK_MS)
+
         self._sync_pos()
+
+    # ---------- 表示・非表示 ----------
+    def _setup_tray(self):
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.tray = QSystemTrayIcon(app_icon(), self)
+        self.tray.setToolTip("Clawd taskbar")
+        menu = QMenu()
+        self.act_tray_show = QAction("表示する", menu, checkable=True)
+        self.act_tray_show.setChecked(True)
+        self.act_tray_show.toggled.connect(lambda on: self._set_user_hidden(not on))
+        menu.addAction(self.act_tray_show)
+        self.act_tray_pause = QAction("一時停止（歩かない）", menu, checkable=True)
+        self.act_tray_pause.toggled.connect(self._toggle_pause)
+        menu.addAction(self.act_tray_pause)
+        menu.addSeparator()
+        act_quit = QAction("終了", menu)
+        act_quit.triggered.connect(QApplication.quit)
+        menu.addAction(act_quit)
+        self._tray_menu = menu  # 参照を保持
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(self._on_tray_activated)
+        self.tray.show()
+
+    def _on_tray_activated(self, reason):
+        if reason == QSystemTrayIcon.Trigger:  # 左クリックで表示・非表示を切り替え
+            self._toggle_visible()
+
+    def _toggle_visible(self):
+        self._set_user_hidden(not self.user_hidden)
+
+    def _set_user_hidden(self, hidden):
+        self.user_hidden = hidden
+        if self.tray is not None and self.act_tray_show.isChecked() == hidden:
+            self.act_tray_show.setChecked(not hidden)
+        self._apply_visibility()
+
+    def _apply_visibility(self):
+        want = not (self.user_hidden or self.fs_hidden)
+        if want and not self.isVisible():
+            self.show()
+        elif not want and self.isVisible():
+            self.hide()
+
+    def _check_fullscreen(self):
+        try:
+            fs = foreground_fullscreen_on(int(self.winId()))
+        except Exception:
+            fs = False
+        if fs != self.fs_hidden:
+            self.fs_hidden = fs
+            self._apply_visibility()
 
     # ---------- 画面・サイズ ----------
     def _apply_size(self):
@@ -180,6 +312,15 @@ class Pet(QWidget):
                     self.x, self.dir = right, -1
             if self.action in ("walk", "idle", "sleep") and now >= self.action_until:
                 self._choose_next()
+
+        # ドラッグ中以外は、どの状態でも作業領域の左右の内側に戻す
+        # （画面外に放した・モニターを外した・解像度が変わった場合の対策）
+        if self.action != "drag":
+            left, right = area.left(), area.right() + 1 - self.width()
+            if self.x < left:
+                self.x = float(left)
+            elif self.x > right:
+                self.x = float(right)
 
         self._sync_pos()
         self.update()
@@ -301,6 +442,10 @@ class Pet(QWidget):
         if self._moved:
             self.vy = 0
             self.action = "fall"  # 離すと落下
+            # 画面外で放した場合に備え、放した時点で作業領域の内側に戻す
+            area = self._area()
+            self.x = float(min(max(self.x, area.left()), area.right() + 1 - self.width()))
+            self._sync_pos()
         else:
             self.react_until = time.time() + 1.2
             self._jump(6)
@@ -331,6 +476,11 @@ class Pet(QWidget):
         act_top.toggled.connect(self._toggle_top)
         menu.addAction(act_top)
 
+        act_hide = QAction("隠す（タスクトレイから戻せます）", menu)
+        act_hide.setEnabled(self.tray is not None)  # トレイが無いと戻せないため
+        act_hide.triggered.connect(lambda: self._set_user_hidden(True))
+        menu.addAction(act_hide)
+
         menu.addSeparator()
         act_reset = QAction("Claude状態をリセット", menu)
         act_reset.triggered.connect(lambda: setattr(self, "claude", "idle"))
@@ -342,6 +492,8 @@ class Pet(QWidget):
 
     def _toggle_pause(self, on):
         self.paused = on
+        if self.tray is not None and self.act_tray_pause.isChecked() != on:
+            self.act_tray_pause.setChecked(on)
         if on and self.action == "walk":
             self._set_action("idle", 1)
 
@@ -359,7 +511,15 @@ class Pet(QWidget):
 
 def main():
     app = QApplication(sys.argv)
-    app.setQuitOnLastWindowClosed(True)
+    # 隠したとき（表示中のウィンドウが0になったとき）に終了しないようにする
+    app.setQuitOnLastWindowClosed(False)
+
+    # 二重起動防止
+    lock = QLockFile(QDir.temp().filePath("clawd_taskbar.lock"))
+    lock.setStaleLockTime(0)
+    if not lock.tryLock(100):
+        sys.exit(0)
+
     pet = Pet()
     pet.show()
     sys.exit(app.exec())

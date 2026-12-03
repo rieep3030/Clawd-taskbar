@@ -20,6 +20,14 @@ python pet.py
 
 コンソールを出さずに起動したい場合は `pythonw pet.py` を使ってください。
 
+**注意**：`python pet.py` で起動すると、起動した cmd を閉じたときにマスコットも終了します。cmd を閉じたい場合は、次のように `pythonw` で起動してください。
+
+```
+start "" pythonw pet.py
+```
+
+インストーラー版（exe）の作り方は [INSTALL.md](INSTALL.md) を参照してください。
+
 ## 動き
 
 | 状態 | 見た目 |
