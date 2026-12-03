@@ -61,7 +61,7 @@ Uninstall "Clawd Taskbar" from Settings > Apps > Installed apps.
 
 ## Verification status (on a real Windows 11 PC)
 
-Verified: starting the Python version, building the exe and the installer (Inno Setup 7.1.1), starting from the Start menu, auto start at sign-in, integration with the terminal version and the desktop app (Code tab, local), uninstall, and display with the "Automatically hide the taskbar" setting (does not hide for maximized windows, moves up and down as the taskbar slides in and out, hides for fullscreen games; verified with the Python version), and running `build.bat` all the way through (with Inno Setup 7 installed in its default location, `%LOCALAPPDATA%\Programs\Inno Setup 7\`).
+Verified: starting the Python version, building the exe and the installer (Inno Setup 7.1.1), starting from the Start menu, auto start at sign-in, integration with the terminal version and the desktop app (Code tab, local), uninstall, and display with the "Automatically hide the taskbar" setting (does not hide for maximized windows, moves up and down as the taskbar slides in and out, hides for fullscreen games; verified with the Python version), and running `build.bat` all the way through (with Inno Setup 7 installed in its default location, `%LOCALAPPDATA%\Programs\Inno Setup 7\`), and uninstalling after upgrading from 1.1.0 to 1.1.1 (only the files Clawd created in `.claude_pet` are deleted; other files and the folder are kept).
 
 Not yet verified:
 - Integration on systems without Git Bash (when hooks run in PowerShell)
