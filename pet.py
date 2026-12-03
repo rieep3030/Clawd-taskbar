@@ -18,6 +18,7 @@ from PySide6.QtGui import (QAction, QColor, QFont, QGuiApplication, QIcon, QPain
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 import sprites
+import taskbar_win
 
 STATE_FILE = Path(os.environ.get("CLAUDE_PET_STATE", Path.home() / ".claude_pet" / "state.json"))
 TICK_MS = 33            # 約30fps
@@ -80,6 +81,11 @@ def foreground_fullscreen_on(own_hwnd: int) -> bool:
     user32.GetClassNameW(hwnd, cls, 256)
     # デスクトップ・タスクバー自体は全画面扱いしない
     if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+        return False
+    # 最大化したウィンドウは全画面扱いしない
+    # （「タスクバーを自動的に隠す」設定では、最大化してもモニター全体を覆うため）
+    user32.IsZoomed.argtypes = (wintypes.HWND,)
+    if user32.IsZoomed(hwnd):
         return False
     MONITOR_DEFAULTTONEAREST = 2
     hmon = user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
@@ -223,9 +229,19 @@ class Pet(QWidget):
         screen = QGuiApplication.screenAt(center) or QGuiApplication.primaryScreen()
         return screen.availableGeometry()
 
+    def _screen(self):
+        center = QPoint(int(self.x) + self.width() // 2, int(self.y) + self.height() // 2)
+        return QGuiApplication.screenAt(center) or QGuiApplication.primaryScreen()
+
     def _ground_y(self) -> float:
         # 作業領域の下端 = タスクバーの上端
-        return float(self._area().bottom() + 1 - self.height())
+        bottom = float(self._area().bottom() + 1)
+        # 「タスクバーを自動的に隠す」設定では作業領域にタスクバーが含まれないため、
+        # 実際に見えているタスクバーの上端も見て、高い方（小さい y）を地面にする
+        top = taskbar_win.taskbar_top(self._screen())
+        if top is not None and top < bottom:
+            bottom = top
+        return bottom - self.height()
 
     def _sync_pos(self):
         self.move(int(self.x), int(self.y))
