@@ -16,7 +16,7 @@ if sys.platform == "win32":
     import ctypes
     from ctypes import wintypes
 
-    _user32 = ctypes.windll.user32
+    _user32 = ctypes.WinDLL("user32")  # pet.py とは別の関数オブジェクトにして、argtypes の上書きを避ける
 
     class _MONITORINFOEXW(ctypes.Structure):
         _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
